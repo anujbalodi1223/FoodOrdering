@@ -1,0 +1,27 @@
+@gateway = http://localhost:5000
+
+GET {{gateway}}/api/restaurants
+
+###
+
+GET {{gateway}}/api/restaurants/1
+
+###
+
+POST {{gateway}}/api/orders
+Content-Type: application/json
+
+{
+  "restaurantId": 1,
+  "customerName": "Rahul Sharma",
+  "customerEmail": "rahul@test.com",
+  "deliveryAddress": "Sector 7, Rohini, Delhi",
+  "items": [
+    { "menuItemId": 1, "quantity": 2 },
+    { "menuItemId": 4, "quantity": 4 }
+  ]
+}
+
+###
+
+GET {{gateway}}/api/orders?email=rahul@test.com
