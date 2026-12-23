@@ -48,7 +48,7 @@ export default function ConfirmDialog({
       >
         <div className="dialog-icon">{icon}</div>
         <h2 id={titleId}>{title}</h2>
-        <div className="dialog-body">{children}</div>
+        {children && <div className="dialog-body">{children}</div>}
 
         <div className="dialog-actions">
           <button ref={cancelRef} type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>

@@ -68,7 +68,7 @@ export default function RestaurantMenuPage() {
 
   return (
     <div className="menu-page">
-      <Link to="/" className="back-link">
+      <Link to="/restaurants" className="back-link">
         ← All restaurants
       </Link>
 

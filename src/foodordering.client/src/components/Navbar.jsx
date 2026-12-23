@@ -6,7 +6,7 @@ import { useCart } from '../context/CartContext'
 
 export default function Navbar() {
   const { user, isLoggedIn, isAdmin, logout } = useAuth()
-  const { itemCount, clearCart } = useCart()
+  const { itemCount } = useCart()
   const [askLogout, setAskLogout] = useState(false)
   const navigate = useNavigate()
 
@@ -15,10 +15,7 @@ export default function Navbar() {
     // router navigates inside a transition, so log out in the same one.
     // otherwise the current login-only page sees "logged out" first and jumps to /login
     navigate('/')
-    startTransition(() => {
-      clearCart()
-      logout()
-    })
+    startTransition(() => logout())
   }
 
   return (
@@ -29,7 +26,7 @@ export default function Navbar() {
         </NavLink>
 
         <nav>
-          <NavLink to="/" end>
+          <NavLink to="/restaurants">
             Restaurants
           </NavLink>
           <NavLink to="/guide">How it works</NavLink>
@@ -76,14 +73,12 @@ export default function Navbar() {
       <ConfirmDialog
         open={askLogout}
         icon="👋"
-        title="Log out?"
+        title="Are you sure you want to log out?"
         confirmLabel="Yes, log out"
         cancelLabel="No"
         onConfirm={handleLogout}
         onClose={() => setAskLogout(false)}
-      >
-        Your cart will be cleared.
-      </ConfirmDialog>
+      />
     </header>
   )
 }

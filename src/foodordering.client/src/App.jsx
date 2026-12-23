@@ -55,6 +55,8 @@ export default function App() {
           <Suspense fallback={<Spinner />}>
             <Routes>
               <Route path="/" element={<HomePage />} />
+              {/* same list, but admin can open it too (home "/" sends admin to the dashboard) */}
+              <Route path="/restaurants" element={<RestaurantsPage />} />
               <Route path="/restaurants/:id" element={<RestaurantMenuPage />} />
               <Route path="/cart" element={customer(<CartPage />)} />
               <Route path="/login" element={<LoginPage />} />
