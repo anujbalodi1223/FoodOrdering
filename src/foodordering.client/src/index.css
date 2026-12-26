@@ -2776,6 +2776,11 @@ code {
   background: var(--green);
 }
 
+/* half way to the next step */
+.timeline-step.current + .timeline-step::before {
+  background: linear-gradient(to right, var(--green) 50%, var(--border) 50%);
+}
+
 .timeline-icon {
   display: flex;
   align-items: center;
@@ -2796,10 +2801,10 @@ code {
 }
 
 .timeline-step.current .timeline-icon {
-  background: var(--primary-soft);
+  background: #d1fae5;
   filter: none;
   opacity: 1;
-  box-shadow: 0 0 0 4px rgba(226, 55, 68, 0.18);
+  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25);
   animation: pulse 1.6s ease-in-out infinite;
 }
 
@@ -2816,7 +2821,7 @@ code {
 }
 
 @keyframes pulse {
-  50% { box-shadow: 0 0 0 9px rgba(226, 55, 68, 0.08); }
+  50% { box-shadow: 0 0 0 9px rgba(16, 185, 129, 0.1); }
 }
 
 .order-grid {
