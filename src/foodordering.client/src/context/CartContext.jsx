@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo } from 'react'
 import useLocalStorage from '../hooks/useLocalStorage'
+import { useAuth } from './AuthContext'
 import { deliveryFeeFor } from '../utils'
 
 const CartContext = createContext(null)
@@ -7,8 +8,20 @@ const CartContext = createContext(null)
 const emptyCart = { restaurantId: null, restaurantName: '', items: [] }
 
 export function CartProvider({ children }) {
-  // kept in localStorage so the cart survives a refresh
-  const [cart, setCart] = useLocalStorage('food-cart', emptyCart)
+  const { user } = useAuth()
+  const userId = user?.id
+
+  // every user has their own cart: { userId: cart }. kept in localStorage so it survives refresh and logout
+  const [carts, setCarts] = useLocalStorage('food-carts', {})
+  const cart = (userId && carts[userId]) || emptyCart
+
+  const setCart = useCallback(
+    (update) => {
+      if (!userId) return
+      setCarts((prev) => ({ ...prev, [userId]: update(prev[userId] ?? emptyCart) }))
+    },
+    [userId, setCarts],
+  )
 
   const addItem = useCallback(
     (restaurant, menuItem) => {
@@ -44,7 +57,7 @@ export function CartProvider({ children }) {
     [setCart],
   )
 
-  const clearCart = useCallback(() => setCart(emptyCart), [setCart])
+  const clearCart = useCallback(() => setCart(() => emptyCart), [setCart])
 
   const value = useMemo(() => {
     const itemCount = cart.items.reduce((sum, i) => sum + i.quantity, 0)
