@@ -15,7 +15,7 @@ Identity DB        Restaurants DB              Orders DB
    |                                                |
    +------------------- RabbitMQ -------------------+
                     /        |          \
-          OrderPlaced  PaymentSucceeded/Failed  OrderStatusChanged, UserRegistered,
+          OrderPlaced  PaymentSucceeded         OrderStatusChanged, UserRegistered,
                |             |                  PasswordResetRequested ...
        Payment service  Order service           Notification service
         (Payments DB)  (updates status)          (sends emails)
@@ -23,20 +23,21 @@ Identity DB        Restaurants DB              Orders DB
 
 1. User registers / logs in. Identity service returns a JWT. Every service checks the same token, so there is no call back to Identity.
 2. User places an order. Order service gets the real prices from Restaurant service over HTTP (retry, circuit breaker and timeout with Polly), saves the order as `Pending` and publishes `OrderPlaced`.
-3. Payment service picks up `OrderPlaced`, runs a fake payment and publishes `PaymentSucceeded` or `PaymentFailed`.
+3. Payment service picks up `OrderPlaced`, creates a pending payment. The customer pays in the Razorpay popup (test mode), Payment service (5003) checks the signature and publishes `PaymentSucceeded`. If the popup is closed, the order is cancelled. Cancelling a paid order refunds it.
 4. Admin moves the order forward: Preparing → Out for delivery → Delivered. Each step publishes `OrderStatusChanged`.
 5. Notification service sends the emails: welcome, order placed, payment, out for delivery, delivered, cancelled, password reset.
 6. The order page refreshes by itself and shows a timeline.
 
 Each service has its own database. Consumers ignore duplicate messages.
 
-Demo rules: orders above ₹2,000 fail payment on purpose. Delivery is free above ₹499, otherwise ₹40.
+Delivery is free above ₹499, otherwise ₹40.
 
 ## Features
 
 - JWT login with User and Admin roles, register, forgot / reset password (rate limited)
 - Restaurant list with search, cuisine filter, veg filter, sorting
-- Menu by category, veg / non-veg marks, bestsellers, cart saved in the browser
+- Menu by category, veg / non-veg marks, bestsellers, cart saved per user in the browser
+- Razorpay checkout (test mode) with signature check and refunds
 - Order tracking with a status timeline, my orders, cancel while not yet preparing
 - Admin dashboard: revenue, last 7 days, top dishes, revenue by restaurant, orders by status
 - Admin orders board (auto refresh), restaurant add / edit / open-close, menu add / edit / delete, image upload
@@ -75,6 +76,17 @@ Needs .NET 8 SDK, SQL Server / LocalDB, Node 20+ and RabbitMQ (Docker `docker co
 
 3. Admin login (created on first run in Development): `admin@foodordering.dev` / `Admin@123`
 
+### Razorpay
+
+Add your **test** keys to the same user secrets. http://localhost:5003 tells you if they are missing.
+
+```json
+"Razorpay": {
+  "KeyId": "rzp_test_...",
+  "KeySecret": "..."
+}
+```
+
 ### Email (optional)
 
 Add to the user secrets of NotificationService (Order, Payment, Identity and Notification share one secrets.json) (for example Brevo free SMTP):
@@ -97,7 +109,7 @@ src/
   FoodOrdering.IdentityService       users, login, JWT
   FoodOrdering.RestaurantService     restaurants, menu, images
   FoodOrdering.OrderService          orders, admin dashboard (MediatR, Polly, consumers)
-  FoodOrdering.PaymentService        worker, fake payments
+  FoodOrdering.PaymentService        payments API (Razorpay) + consumers
   FoodOrdering.NotificationService   worker, emails
   FoodOrdering.Contracts             shared message contracts
   FoodOrdering.Shared                JWT setup, roles, error handling

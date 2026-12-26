@@ -78,6 +78,11 @@ export const ordersApi = {
   cancel: (orderNumber) => api.post(`/api/orders/${orderNumber}/cancel`).then(data),
 }
 
+export const paymentsApi = {
+  checkout: (orderNumber) => api.post(`/api/payments/${orderNumber}/checkout`).then(data),
+  verify: (orderNumber, payload) => api.post(`/api/payments/${orderNumber}/verify`, payload),
+}
+
 export const adminApi = {
   orders: (status) => api.get('/api/admin/orders', { params: status ? { status } : {} }).then(data),
   advance: (orderNumber) => api.post(`/api/admin/orders/${orderNumber}/advance`).then(data),

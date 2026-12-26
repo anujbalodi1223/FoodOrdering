@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { getErrorMessage, ordersApi } from '../api/client'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { getErrorMessage, ordersApi, paymentsApi } from '../api/client'
+import { openRazorpay } from '../lib/razorpay'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import OrderTimeline from '../components/OrderTimeline'
@@ -11,15 +12,32 @@ import { formatDateTime, formatPrice, isFinalStatus, statusInfo } from '../utils
 
 const POLL_MS = 3000
 
+// payment service hears about the order through RabbitMQ, so it can be a second or two behind (409)
+async function getCheckout(orderNumber) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await paymentsApi.checkout(orderNumber)
+    } catch (err) {
+      if (err.response?.status !== 409 || attempt === 8) throw err
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+    }
+  }
+}
+
 export default function OrderStatusPage() {
   const { orderNumber } = useParams()
   const { isAdmin } = useAuth()
   const { showToast } = useToast()
+  const location = useLocation()
+  const navigate = useNavigate()
 
   const [order, setOrder] = useState(null)
   const [error, setError] = useState('')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [paying, setPaying] = useState(false)
+  const [paid, setPaid] = useState(false)
+  const popupOpened = useRef(false)
 
   const load = useCallback(() => ordersApi.getByNumber(orderNumber), [orderNumber])
 
@@ -45,6 +63,36 @@ export default function OrderStatusPage() {
       clearTimeout(timer)
     }
   }, [load])
+
+  const canPay = order?.status === 'Pending' && !isAdmin && !paid
+
+  const pay = useCallback(async () => {
+    setPaying(true)
+    try {
+      const result = await openRazorpay(await getCheckout(orderNumber), orderNumber)
+
+      if (result) {
+        await paymentsApi.verify(orderNumber, result)
+        setPaid(true)
+        showToast('Payment successful 🎉')
+      } else {
+        setOrder(await ordersApi.cancel(orderNumber))
+        showToast('Payment cancelled, so the order is cancelled too.', 'error')
+      }
+    } catch (err) {
+      showToast(err.response || err.isAxiosError ? getErrorMessage(err) : err.message, 'error')
+    } finally {
+      setPaying(false)
+    }
+  }, [orderNumber, showToast])
+
+  // coming from the cart: open the popup straight away, but only once
+  useEffect(() => {
+    if (!canPay || !location.state?.pay || popupOpened.current) return
+    popupOpened.current = true
+    navigate(location.pathname, { replace: true, state: null })
+    pay()
+  }, [canPay, location, navigate, pay])
 
   const cancelOrder = async () => {
     setCancelling(true)
@@ -75,7 +123,16 @@ export default function OrderStatusPage() {
         <div>
           <span className="muted small">Order {order.orderNumber}</span>
           <h1>{info.label}</h1>
-          {order.status === 'Pending' && <p className="muted">Processing your payment, this takes a few seconds...</p>}
+          {order.status === 'Pending' && (
+            <p className="muted">
+              {paid ? 'Payment received, updating your order...' : "Your order goes to the restaurant once it's paid."}
+            </p>
+          )}
+          {canPay && (
+            <button type="button" className="btn btn-outline" onClick={pay} disabled={paying}>
+              {paying ? 'Opening payment...' : `Pay ${formatPrice(order.totalAmount)}`}
+            </button>
+          )}
           {order.failureReason && <p className="sold-out">{order.failureReason}</p>}
           {order.status === 'Cancelled' && order.paidAt && (
             <p className="muted">Your refund of {formatPrice(order.totalAmount)} has been started.</p>
@@ -126,7 +183,7 @@ export default function OrderStatusPage() {
           <p>{order.deliveryAddress}</p>
           {order.note && <p className="note-box">📝 {order.note}</p>}
 
-          {order.canCancel && (
+          {order.canCancel && !paying && (
             <div className="cancel-section">
               <p className="muted small">You can cancel until the restaurant starts cooking.</p>
               <button type="button" className="btn btn-danger-outline" onClick={() => setConfirmOpen(true)}>

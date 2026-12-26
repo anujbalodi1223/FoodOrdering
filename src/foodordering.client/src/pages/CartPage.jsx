@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import { getErrorMessage, ordersApi } from '../api/client'
 import { useCart } from '../context/CartContext'
 import { useAuth } from '../context/AuthContext'
-import { useToast } from '../context/ToastContext'
 import useLocalStorage from '../hooks/useLocalStorage'
 import QuantityControl from '../components/QuantityControl'
 import VegMark from '../components/VegMark'
@@ -12,8 +11,7 @@ import { FREE_DELIVERY_ABOVE, formatPrice } from '../utils'
 
 export default function CartPage() {
   const { cart, addItem, decreaseItem, clearCart, itemsTotal, deliveryFee, total } = useCart()
-  const { user, isLoggedIn, isAdmin } = useAuth()
-  const { showToast } = useToast()
+  const { user, isAdmin } = useAuth()
   const navigate = useNavigate()
 
   // remember the last address so next order is one click
@@ -58,8 +56,8 @@ export default function CartPage() {
 
       setSaved({ phone: form.phone, address: form.deliveryAddress })
       clearCart()
-      showToast(`Order ${order.orderNumber} placed!`)
-      navigate(`/orders/${order.orderNumber}`)
+      // the order page opens the Razorpay popup
+      navigate(`/orders/${order.orderNumber}`, { state: { pay: true } })
     } catch (err) {
       setError(getErrorMessage(err))
       setPlacing(false)
@@ -117,17 +115,7 @@ export default function CartPage() {
       <section className="panel checkout-panel">
         <h2>Delivery details</h2>
 
-        {!isLoggedIn ? (
-          <div className="login-prompt">
-            <p>Log in to place your order. Your cart will still be here.</p>
-            <Link to="/login" state={{ from: '/cart' }} className="btn btn-block">
-              Log in
-            </Link>
-            <Link to="/register" state={{ from: '/cart' }} className="btn btn-outline btn-block">
-              Create an account
-            </Link>
-          </div>
-        ) : isAdmin ? (
+        {isAdmin ? (
           <p className="notice-box">You're logged in as admin. Log in with a customer account to place orders.</p>
         ) : (
           <form onSubmit={handleSubmit}>
@@ -162,10 +150,10 @@ export default function CartPage() {
               <input name="note" value={form.note} onChange={handleChange} maxLength={200} placeholder="Less spicy, no onions..." />
             </label>
 
-            <p className="muted small">Demo payment: orders above ₹2,000 fail on purpose, so you can see what happens.</p>
+            <p className="muted small">Next you'll pay with Razorpay (test mode). Closing the payment window cancels the order.</p>
 
             <button className="btn btn-block" type="submit" disabled={placing}>
-              {placing ? 'Placing order...' : `Place order · ${formatPrice(total)}`}
+              {placing ? 'Placing order...' : `Proceed to payment · ${formatPrice(total)}`}
             </button>
           </form>
         )}

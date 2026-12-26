@@ -9,7 +9,7 @@ const userSteps = [
     'Place the order',
     `Log in, add your phone and address and place the order. Delivery is free above ${formatPrice(FREE_DELIVERY_ABOVE)}.`,
   ],
-  ['Payment', 'Payment is a demo and runs by itself in a few seconds. Orders above ₹2,000 fail on purpose so you can see that flow too.'],
+  ['Payment', 'The Razorpay window opens (test mode, no real money). Pay and the order is confirmed, close it and the order is cancelled.'],
   ['Track it live', 'The order page updates by itself: placed → paid → preparing → on the way → delivered. You also get emails.'],
   ['Changed your mind?', 'Cancel from the order page until the restaurant starts cooking. Paid orders are refunded.'],
 ]
